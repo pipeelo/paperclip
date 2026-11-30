@@ -7,6 +7,8 @@ const DEFAULT_TIMEOUT_SEC = 5400;
 const DEFAULT_RETRY_DELAYS_MS = [2000, 5000];
 const MAX_POLL_ERRORS = 12;
 const DEFAULT_KEEP_ALIVE_MS = 20 * 60 * 1000;
+const DEFAULT_PICKUP_TIMEOUT_SEC = 900;
+const QUEUED_MESSAGE = "na fila do Jarvis do WhatsApp";
 const REQUEST_TIMEOUT_MS = 15000;
 const HOST_TERMINAL_STATUSES = new Set(["succeeded", "failed", "cancelled", "timed_out"]);
 const CANCELLED_MESSAGE = "run cancelado no Paperclip";
@@ -90,6 +92,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   const hostRunUrl = `${baseUrl}/api/heartbeat-runs/${encodeURIComponent(runId)}`;
   const finishUrl = `${runUrl}/fim`;
   const keepAliveMs = Math.max(1, asNumber(config.keepAliveMs, DEFAULT_KEEP_ALIVE_MS));
+  const pickupTimeoutMs = Math.max(1, asNumber(config.pickupTimeoutSec, DEFAULT_PICKUP_TIMEOUT_SEC)) * 1000;
   const closeRunAsFailed = async (resumo: string) => {
     await callPlugin("POST", finishUrl, authToken, { status: "falhou", resumo }).catch(() => null);
   };
@@ -113,6 +116,8 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   if (openError !== null) {
     return failure("plugin_indisponivel", `Não foi possível abrir o run no plugin: ${openError}`);
   }
+
+  await onLog("stdout", `${QUEUED_MESSAGE}\n`);
 
   const deadline = Date.now() + timeoutMs;
   const startedAt = Date.now();
@@ -164,6 +169,12 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     if (snapshot.status === "aberto" && (await hostFinishedRun(hostRunUrl, authToken))) {
       await closeRunAsFailed(CANCELLED_MESSAGE);
       return failure("cancelled", CANCELLED_MESSAGE);
+    }
+
+    if (snapshot.status === "aberto" && lastSeq === 0 && Date.now() - startedAt >= pickupTimeoutMs) {
+      const resumo = `Jarvis ocupado: não pegou o run em ${Math.round(pickupTimeoutMs / 60000)} min`;
+      await closeRunAsFailed(resumo);
+      return failure("jarvis_ocupado", resumo);
     }
 
     if (snapshot.status === "aberto" && Date.now() - lastOutputAt >= keepAliveMs) {
