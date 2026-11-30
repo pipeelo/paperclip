@@ -85,7 +85,7 @@ describe("jarvis_whatsapp adapter execute", () => {
     expect(result.exitCode).toBe(0);
     expect(result.timedOut).toBe(false);
     expect(result.summary).toBe("feito");
-    expect(logs).toEqual(["primeiro\n", "segundo\n"]);
+    expect(logs).toEqual(["na fila do Jarvis do WhatsApp\n", "primeiro\n", "segundo\n"]);
     expect(requests[0].method).toBe("POST");
     expect(requests[0].url).toBe("/api/plugins/pipeelo.jarvis-eventos/api/runs");
     expect(requests[0].auth).toBe("Bearer token-abc");
@@ -201,6 +201,55 @@ describe("jarvis_whatsapp adapter execute", () => {
     const keepAlives = logs.filter((line) => line.startsWith("aguardando a sessão do Jarvis do WhatsApp ("));
     expect(keepAlives.length).toBeGreaterThanOrEqual(1);
     expect(keepAlives[0]).toMatch(/^aguardando a sessão do Jarvis do WhatsApp \(\d+ min\)\n$/);
+  });
+
+  it("avisa que o run está na fila logo ao abrir", async () => {
+    const baseUrl = await startServer((req, _body, res) => {
+      if (req.method === "POST") return json(res, 201, { runId: "run-1", status: "aberto" });
+      return json(res, 200, { status: "ok", resumo: "ok", logs: [] });
+    });
+    const { ctx, logs } = buildCtx(baseUrl);
+
+    await execute(ctx);
+
+    expect(logs[0]).toBe("na fila do Jarvis do WhatsApp\n");
+  });
+
+  it("falha como jarvis_ocupado quando a sessão não escreve nenhum log no prazo", async () => {
+    const fims: string[] = [];
+    const baseUrl = await startServer((req, body, res) => {
+      if (req.url?.endsWith("/fim")) {
+        fims.push(body);
+        return json(res, 200, {});
+      }
+      if (req.method === "POST") return json(res, 201, { runId: "run-1", status: "aberto" });
+      return json(res, 200, { status: "aberto", resumo: null, logs: [] });
+    });
+    const { ctx } = buildCtx(baseUrl, { pickupTimeoutSec: 0.1 });
+
+    const result = await execute(ctx);
+
+    expect(result.errorCode).toBe("jarvis_ocupado");
+    expect(result.timedOut).toBe(false);
+    expect(fims.map((body) => JSON.parse(body))).toEqual([
+      { status: "falhou", resumo: "Jarvis ocupado: não pegou o run em 0 min" },
+    ]);
+  });
+
+  it("não falha por prazo de pega quando a sessão já escreveu log", async () => {
+    let polls = 0;
+    const baseUrl = await startServer((req, _body, res) => {
+      if (req.method === "POST") return json(res, 201, { runId: "run-1", status: "aberto" });
+      polls += 1;
+      if (polls < 12) return json(res, 200, { status: "aberto", resumo: null, logs: [{ seq: 1, linha: "peguei" }] });
+      return json(res, 200, { status: "ok", resumo: "feito", logs: [{ seq: 1, linha: "peguei" }] });
+    });
+    const { ctx } = buildCtx(baseUrl, { pickupTimeoutSec: 0.05 });
+
+    const result = await execute(ctx);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.summary).toBe("feito");
   });
 
   it("usa pluginKey configurado no caminho", async () => {
