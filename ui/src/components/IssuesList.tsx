@@ -693,7 +693,16 @@ export function IssuesList({
     placeholderData: (previousData) => previousData,
   });
   const boardQueryEnabled = !!selectedCompanyId && viewState.viewMode === "board" && !searchWithinLoadedIssues;
-  const boardQueryScope = JSON.stringify([normalizedIssueSearch, projectId ?? null, searchFilters ?? {}]);
+  const boardFilters = useMemo(() => {
+    const [assignee] = viewState.assignees;
+    return {
+      ...(viewState.assignees.length === 1 && assignee === "__me" ? { assigneeUserId: "me" } : {}),
+      ...(viewState.assignees.length === 1 && !assignee.startsWith("__") ? { assigneeAgentId: assignee } : {}),
+      ...(viewState.labels.length === 1 ? { labelId: viewState.labels[0] } : {}),
+      ...searchFilters,
+    };
+  }, [viewState.assignees, viewState.labels, searchFilters]);
+  const boardQueryScope = JSON.stringify([normalizedIssueSearch, projectId ?? null, boardFilters]);
   const [boardPages, setBoardPages] = useState<Record<string, number>>({});
   useEffect(() => {
     setBoardPages({});
@@ -707,13 +716,13 @@ export function IssuesList({
         status,
         normalizedIssueSearch,
         projectId ?? "__all-projects__",
-        searchFilters ?? {},
+        boardFilters,
         boardColumnLimit(status),
         enableRoutineVisibilityFilter ? "with-routine-executions" : "without-routine-executions",
       ],
       queryFn: () =>
         issuesApi.list(selectedCompanyId!, {
-          ...searchFilters,
+          ...boardFilters,
           ...(normalizedIssueSearch.length > 0 ? { q: normalizedIssueSearch } : {}),
           projectId,
           status,
