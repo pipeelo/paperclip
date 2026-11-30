@@ -108,7 +108,7 @@ describeEmbeddedPostgres("issueService.countByStatus", () => {
     expect(todoList).toHaveLength(1);
   });
 
-  it("filters lists and counts to the issues the user owns, their descendants and their ancestors", async () => {
+  it("filters lists and counts to the issues the user owns, without descendants or ancestors", async () => {
     const companyId = randomUUID();
     const userId = "user-mine";
     const parentOfAssignedId = randomUUID();
@@ -169,15 +169,11 @@ describeEmbeddedPostgres("issueService.countByStatus", () => {
     const mine = await svc.list(companyId, { mineForUserId: userId });
     expect(mine.map((issue) => issue.title).sort()).toEqual([
       "Assigned to me",
-      "Child of created",
       "Created by me",
       "I review",
-      "Parent of assigned",
     ]);
     expect(await svc.countByStatus(companyId, { mineForUserId: userId })).toEqual({
-      backlog: 1,
       todo: 2,
-      done: 1,
       in_review: 1,
     });
   });

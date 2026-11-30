@@ -1014,6 +1014,36 @@ describe("IssuesList", () => {
     });
   });
 
+  it("sends a single assignee or label filter to the server in each board column request", async () => {
+    localStorage.setItem(
+      "paperclip:test-issues:company-1",
+      JSON.stringify({ viewMode: "board", assignees: ["__me"], labels: ["label-1"] }),
+    );
+
+    const { root } = renderWithQueryClient(
+      <IssuesList
+        issues={[]}
+        agents={[]}
+        projects={[]}
+        viewStateKey="paperclip:test-issues"
+        onUpdateIssue={() => undefined}
+      />,
+      container,
+    );
+
+    await waitForAssertion(() => {
+      expect(mockIssuesApi.list).toHaveBeenCalledWith("company-1", expect.objectContaining({
+        status: "backlog",
+        assigneeUserId: "me",
+        labelId: "label-1",
+      }));
+    });
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
   it("loads 20 issues per board column and asks for 20 more when the column end is reached", async () => {
     localStorage.setItem(
       "paperclip:test-issues:company-1",
