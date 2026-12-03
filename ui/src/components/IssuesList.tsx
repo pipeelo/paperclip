@@ -172,10 +172,10 @@ function getInitialWorkspaceViewState(
   initialAssignees?: string[],
   initialWorkspaces?: string[],
   defaultSortField?: IssueSortField,
-  initialViewMode?: IssueViewState["viewMode"],
+  fixedViewMode?: IssueViewState["viewMode"],
 ): IssueViewState {
   const base = getInitialViewState(key, initialAssignees, defaultSortField);
-  const stored = initialViewMode ? { ...base, viewMode: initialViewMode } : base;
+  const stored = fixedViewMode ? { ...base, viewMode: fixedViewMode } : base;
   if (!initialWorkspaces) return stored;
   return {
     ...stored,
@@ -382,7 +382,7 @@ interface IssuesListProps {
   onLoadMoreIssues?: () => void;
   onSearchChange?: (search: string) => void;
   onViewModeChange?: (viewMode: IssueViewState["viewMode"]) => void;
-  initialViewMode?: IssueViewState["viewMode"];
+  fixedViewMode?: IssueViewState["viewMode"];
   onUpdateIssue: (id: string, data: Record<string, unknown>) => void | Promise<unknown>;
 }
 
@@ -591,7 +591,7 @@ export function IssuesList({
   onLoadMoreIssues,
   onSearchChange,
   onViewModeChange,
-  initialViewMode,
+  fixedViewMode,
   onUpdateIssue,
 }: IssuesListProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -620,7 +620,7 @@ export function IssuesList({
   const initialWorkspacesKey = initialWorkspaces?.join("|") ?? "";
 
   const [viewState, setViewState] = useState<IssueViewState>(() =>
-    getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, initialViewMode),
+    getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, fixedViewMode),
   );
   const [assigneePickerIssueId, setAssigneePickerIssueId] = useState<string | null>(null);
   const [assigneeSearch, setAssigneeSearch] = useState("");
@@ -642,9 +642,9 @@ export function IssuesList({
     const nextContextKey = `${scopedKey}::${initialAssigneesKey}::${initialWorkspacesKey}`;
     if (prevViewStateContextKey.current !== nextContextKey) {
       prevViewStateContextKey.current = nextContextKey;
-      setViewState(getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, initialViewMode));
+      setViewState(getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, fixedViewMode));
     }
-  }, [scopedKey, initialAssignees, initialAssigneesKey, initialWorkspaces, initialWorkspacesKey, defaultSortField, initialViewMode]);
+  }, [scopedKey, initialAssignees, initialAssigneesKey, initialWorkspaces, initialWorkspacesKey, defaultSortField, fixedViewMode]);
 
   const prevColumnsScopedKey = useRef(scopedKey);
   useEffect(() => {
@@ -1379,8 +1379,7 @@ export function IssuesList({
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-          {/* View mode toggle */}
-          <div className="flex items-center border border-border rounded-md overflow-hidden mr-1">
+          {!fixedViewMode && <div className="flex items-center border border-border rounded-md overflow-hidden mr-1">
             <button
               className={`p-1.5 transition-colors ${viewState.viewMode === "list" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => updateView({ viewMode: "list" })}
@@ -1395,7 +1394,7 @@ export function IssuesList({
             >
               <Columns3 className="h-3.5 w-3.5" />
             </button>
-          </div>
+          </div>}
 
           {viewState.viewMode === "board" && selectedCompanyId ? (
             <BoardColumnsEditor companyId={selectedCompanyId} />

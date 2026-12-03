@@ -21,7 +21,7 @@ import { StatusIcon } from "./StatusIcon";
 import { PriorityIcon } from "./PriorityIcon";
 import { Identity } from "./Identity";
 import type { Issue } from "@paperclipai/shared";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { isSuccessfulRunHandoffRequired } from "../lib/successful-run-handoff";
 
 const boardStatuses = [
@@ -33,6 +33,17 @@ const boardStatuses = [
   "done",
   "cancelled",
 ];
+
+const COLLAPSED_COLUMNS_KEY = "paperclip:kanban-collapsed-columns";
+const collapsibleDefaults: Record<string, boolean> = { backlog: true };
+
+function readCollapsedColumns(): Record<string, boolean> {
+  try {
+    return { ...collapsibleDefaults, ...JSON.parse(localStorage.getItem(COLLAPSED_COLUMNS_KEY) ?? "{}") };
+  } catch {
+    return { ...collapsibleDefaults };
+  }
+}
 
 function statusLabel(status: string): string {
   return status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -123,6 +134,8 @@ function KanbanColumn({
   total,
   hasMore,
   onLoadMore,
+  collapsed,
+  onToggleCollapse,
 }: {
   id: string;
   status: string;
@@ -133,8 +146,33 @@ function KanbanColumn({
   total?: number;
   hasMore?: boolean;
   onLoadMore?: (status: string) => void;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const label = title ?? statusLabel(status);
+
+  if (collapsed) {
+    return (
+      <button
+        ref={setNodeRef}
+        type="button"
+        onClick={onToggleCollapse}
+        title={`Expand ${label}`}
+        aria-expanded={false}
+        className={`flex flex-col items-center gap-2 shrink-0 min-w-[48px] w-[48px] py-2 rounded-md transition-colors ${
+          isOver ? "bg-accent/40" : "bg-muted/20 hover:bg-muted/40"
+        }`}
+      >
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        <StatusIcon status={status} />
+        <span className="text-xs text-muted-foreground/60 tabular-nums">{total ?? issues.length}</span>
+        <span className="[writing-mode:vertical-rl] text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {label}
+        </span>
+      </button>
+    );
+  }
 
   const isEmpty = issues.length === 0 && id === "cancelled";
 
@@ -145,11 +183,22 @@ function KanbanColumn({
         {(!isEmpty || isOver) && (
           <>
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {title ?? statusLabel(status)}
+              {label}
             </span>
             <span className="text-xs text-muted-foreground/60 ml-auto tabular-nums">
               {total ?? issues.length}
             </span>
+            {onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                title={`Collapse ${label}`}
+                aria-expanded
+                className="rounded p-0.5 text-muted-foreground hover:bg-accent/50"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            )}
           </>
         )}
       </div>
@@ -285,6 +334,15 @@ export function KanbanBoard({
 }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pendingMoves, setPendingMoves] = useState<Record<string, PendingMove>>({});
+  const [collapsedColumns, setCollapsedColumns] = useState(readCollapsedColumns);
+
+  const toggleCollapse = useCallback((columnId: string) => {
+    setCollapsedColumns((prev) => {
+      const next = { ...prev, [columnId]: !prev[columnId] };
+      localStorage.setItem(COLLAPSED_COLUMNS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
   const issues = useMemo(
     () => serverIssues.map((issue) => {
@@ -415,6 +473,8 @@ export function KanbanBoard({
             total={columnTotals && !column.labelId ? (columnTotals[column.status] ?? 0) : undefined}
             hasMore={hasMoreByStatus?.[column.status]}
             onLoadMore={onLoadMoreColumn}
+            collapsed={column.id in collapsibleDefaults ? collapsedColumns[column.id] : undefined}
+            onToggleCollapse={column.id in collapsibleDefaults ? () => toggleCollapse(column.id) : undefined}
           />
         ))}
       </div>

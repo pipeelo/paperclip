@@ -64,6 +64,7 @@ describe("KanbanBoard", () => {
   let root: ReturnType<typeof createRoot>;
 
   beforeEach(() => {
+    localStorage.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -98,6 +99,29 @@ describe("KanbanBoard", () => {
 
     expect(columnOf(container, "PAP-1")).toBe("todo");
     expect(totalOf(container, "todo")).toBe("1");
+  });
+
+  it("starts with backlog collapsed, opens it on click and remembers the choice", () => {
+    const parked = { ...issue, id: "issue-3", identifier: "PAP-3", status: "backlog" } as unknown as Issue;
+    const render = () => act(() => {
+      root.render(<KanbanBoard issues={[parked]} columnTotals={{ backlog: 7 }} onUpdateIssue={vi.fn()} />);
+    });
+
+    render();
+    expect(container.querySelector('a[href="/issues/PAP-3"]')).toBeNull();
+    const bar = container.querySelector<HTMLButtonElement>('button[title="Expand Backlog"]');
+    expect(bar?.querySelector("span.tabular-nums")?.textContent).toBe("7");
+
+    act(() => bar?.click());
+    expect(columnOf(container, "PAP-3")).toBe("backlog");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    render();
+    expect(columnOf(container, "PAP-3")).toBe("backlog");
+
+    act(() => container.querySelector<HTMLButtonElement>('button[title="Collapse Backlog"]')?.click());
+    expect(container.querySelector('a[href="/issues/PAP-3"]')).toBeNull();
   });
 
   it("shows a custom column after its base status and moves cards by label", () => {
