@@ -67,6 +67,21 @@ describe("issue filters", () => {
     expect(filtered.map((issue) => issue.id)).toEqual(["agent-match", "user-match"]);
   });
 
+  it("filters issues by assignee across agents and other users", () => {
+    const issues = [
+      makeIssue({ id: "agent-match", assigneeAgentId: "agent-1" }),
+      makeIssue({ id: "user-match", assigneeUserId: "user-1" }),
+      makeIssue({ id: "excluded", assigneeUserId: "user-2" }),
+    ];
+
+    const filtered = applyIssueFilters(issues, {
+      ...defaultIssueFilterState,
+      assignees: ["agent-1", "user:user-1"],
+    });
+
+    expect(filtered.map((issue) => issue.id)).toEqual(["agent-match", "user-match"]);
+  });
+
   it("counts creator filters as an active filter group", () => {
     expect(countActiveIssueFilters({
       ...defaultIssueFilterState,

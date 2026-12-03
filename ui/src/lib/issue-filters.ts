@@ -141,6 +141,7 @@ export function applyIssueFilters(
         if (assignee === "__unassigned" && !issue.assigneeAgentId && !issue.assigneeUserId) return true;
         if (assignee === "__me" && currentUserId && issue.assigneeUserId === currentUserId) return true;
         if (issue.assigneeAgentId === assignee) return true;
+        if (assignee.startsWith("user:") && issue.assigneeUserId === assignee.slice("user:".length)) return true;
       }
       return false;
     });

@@ -52,6 +52,7 @@ export function IssueFiltersPopover({
   onChange,
   activeFilterCount,
   agents,
+  users,
   projects,
   labels,
   currentUserId,
@@ -66,6 +67,7 @@ export function IssueFiltersPopover({
   onChange: (patch: Partial<IssueFilterState>) => void;
   activeFilterCount: number;
   agents?: AgentOption[];
+  users?: AgentOption[];
   projects?: ProjectOption[];
   labels?: LabelOption[];
   currentUserId?: string | null;
@@ -226,6 +228,16 @@ export function IssueFiltersPopover({
                       <span className="text-sm">Me</span>
                     </label>
                   ) : null}
+                  {(users ?? []).filter((user) => user.id !== currentUserId).map((user) => (
+                    <label key={user.id} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 hover:bg-accent/50">
+                      <Checkbox
+                        checked={state.assignees.includes(`user:${user.id}`)}
+                        onCheckedChange={() => onChange({ assignees: toggleIssueFilterValue(state.assignees, `user:${user.id}`) })}
+                      />
+                      <User className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="text-sm">{user.name}</span>
+                    </label>
+                  ))}
                   {(agents ?? []).map((agent) => (
                     <label key={agent.id} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 hover:bg-accent/50">
                       <Checkbox

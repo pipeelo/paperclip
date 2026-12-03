@@ -697,7 +697,8 @@ export function IssuesList({
     const [assignee] = viewState.assignees;
     return {
       ...(viewState.assignees.length === 1 && assignee === "__me" ? { assigneeUserId: "me" } : {}),
-      ...(viewState.assignees.length === 1 && !assignee.startsWith("__") ? { assigneeAgentId: assignee } : {}),
+      ...(viewState.assignees.length === 1 && assignee.startsWith("user:") ? { assigneeUserId: assignee.slice("user:".length) } : {}),
+      ...(viewState.assignees.length === 1 && !assignee.startsWith("__") && !assignee.startsWith("user:") ? { assigneeAgentId: assignee } : {}),
       ...(viewState.labels.length === 1 ? { labelId: viewState.labels[0] } : {}),
       ...searchFilters,
     };
@@ -1427,6 +1428,7 @@ export function IssuesList({
             onChange={updateView}
             activeFilterCount={activeFilterCount - (viewState.labels.length > 0 ? 1 : 0)}
             agents={agents}
+            users={[...companyUserLabelMap].map(([id, name]) => ({ id, name }))}
             creators={creatorOptions}
             hideLabels
             projects={projects?.map((project) => ({ id: project.id, name: project.name }))}
