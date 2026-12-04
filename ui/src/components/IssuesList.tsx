@@ -1347,7 +1347,10 @@ export function IssuesList({
   let remainingRowsToRender = viewState.viewMode === "list" ? renderedIssueRowLimit : Number.POSITIVE_INFINITY;
 
   return (
-    <div ref={rootRef} className="space-y-4">
+    <div
+      ref={rootRef}
+      className={cn("space-y-4", fixedViewMode === "board" && "md:flex md:h-full md:min-h-0 md:flex-col")}
+    >
       {progressSummary ? (
         <SubIssueProgressSummaryStrip
           summary={progressSummary}
@@ -1546,6 +1549,7 @@ export function IssuesList({
           hasMoreByStatus={boardQueryEnabled ? boardHasMore : undefined}
           onLoadMoreColumn={boardQueryEnabled ? loadMoreBoardColumn : undefined}
           onUpdateIssue={onUpdateIssue}
+          fillHeight={fixedViewMode === "board"}
         />
       ) : (
         <>

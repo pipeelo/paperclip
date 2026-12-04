@@ -81,6 +81,7 @@ interface KanbanBoardProps {
   hasMoreByStatus?: Record<string, boolean>;
   onLoadMoreColumn?: (status: string) => void;
   onUpdateIssue: (id: string, data: Record<string, unknown>) => void | Promise<unknown>;
+  fillHeight?: boolean;
 }
 
 function ColumnLoadMore({ onVisible }: { onVisible: () => void }) {
@@ -136,6 +137,7 @@ function KanbanColumn({
   onLoadMore,
   collapsed,
   onToggleCollapse,
+  fillHeight,
 }: {
   id: string;
   status: string;
@@ -148,6 +150,7 @@ function KanbanColumn({
   onLoadMore?: (status: string) => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
+  fillHeight?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   const label = title ?? statusLabel(status);
@@ -177,7 +180,7 @@ function KanbanColumn({
   const isEmpty = issues.length === 0 && id === "cancelled";
 
   return (
-    <div className={`flex flex-col shrink-0 transition-[width,min-width] ${isEmpty && !isOver ? "min-w-[48px] w-[48px]" : "min-w-[260px] w-[260px]"}`}>
+    <div className={`flex flex-col shrink-0 transition-[width,min-width] ${fillHeight ? "md:min-h-0" : ""} ${isEmpty && !isOver ? "min-w-[48px] w-[48px]" : "min-w-[260px] w-[260px]"}`}>
       <div className={`flex items-center gap-2 px-2 py-2 mb-1 ${isEmpty && !isOver ? "justify-center" : ""}`}>
         <StatusIcon status={status} />
         {(!isEmpty || isOver) && (
@@ -204,7 +207,7 @@ function KanbanColumn({
       </div>
       <div
         ref={setNodeRef}
-        className={`flex-1 min-h-[120px] rounded-md p-1 space-y-1 transition-colors ${
+        className={`flex-1 min-h-[120px] rounded-md p-1 space-y-1 transition-colors ${fillHeight ? "md:overflow-y-auto" : ""} ${
           isOver ? "bg-accent/40" : "bg-muted/20"
         }`}
       >
@@ -331,6 +334,7 @@ export function KanbanBoard({
   hasMoreByStatus,
   onLoadMoreColumn,
   onUpdateIssue,
+  fillHeight = false,
 }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pendingMoves, setPendingMoves] = useState<Record<string, PendingMove>>({});
@@ -460,7 +464,7 @@ export function KanbanBoard({
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-3 overflow-x-auto pb-4 -mx-2 px-2">
+      <div className={`flex gap-3 overflow-x-auto pb-4 -mx-2 px-2 ${fillHeight ? "md:min-h-0 md:flex-1" : ""}`}>
         {columns.map((column) => (
           <KanbanColumn
             key={column.id}
@@ -475,6 +479,7 @@ export function KanbanBoard({
             onLoadMore={onLoadMoreColumn}
             collapsed={column.id in collapsibleDefaults ? collapsedColumns[column.id] : undefined}
             onToggleCollapse={column.id in collapsibleDefaults ? () => toggleCollapse(column.id) : undefined}
+            fillHeight={fillHeight}
           />
         ))}
       </div>
