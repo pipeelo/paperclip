@@ -444,6 +444,40 @@ describe("IssueChatThread", () => {
     });
   });
 
+  it("shows the newest message first without virtualizing or Jump to latest when newestFirst is set", () => {
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <MemoryRouter>
+          <IssueChatThread
+            newestFirst
+            comments={issueChatLongThreadComments}
+            linkedRuns={issueChatLongThreadLinkedRuns}
+            timelineEvents={issueChatLongThreadEvents}
+            liveRuns={[]}
+            agentMap={issueChatLongThreadAgentMap}
+            currentUserId="user-board"
+            onAdd={async () => {}}
+            showComposer={false}
+            enableLiveTranscriptPolling={false}
+            transcriptsByRunId={issueChatLongThreadTranscriptsByRunId}
+            hasOutputForRun={(runId) => issueChatLongThreadTranscriptsByRunId.has(runId)}
+          />
+        </MemoryRouter>,
+      );
+    });
+
+    expect(container.querySelector('[data-testid="issue-chat-thread-virtualizer"]')).toBeNull();
+    expect(container.textContent).not.toContain("Jump to latest");
+    const list = container.querySelector('[data-testid="thread-messages"]') as HTMLDivElement | null;
+    expect(list?.className).toContain("flex-col-reverse");
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
   it("virtualizes long merged threads so only a windowed slice mounts", () => {
     const root = createRoot(container);
     const totalMergedRows =

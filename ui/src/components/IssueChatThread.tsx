@@ -330,6 +330,7 @@ interface IssueChatThreadProps {
   composerHint?: string | null;
   onWorkModeChange?: (workMode: IssueWorkMode) => Promise<void> | void;
   showComposer?: boolean;
+  newestFirst?: boolean;
   showJumpToLatest?: boolean;
   emptyMessage?: string;
   variant?: "full" | "embedded";
@@ -3634,6 +3635,7 @@ export function IssueChatThread({
   composerDisabledReason = null,
   composerHint = null,
   showComposer = true,
+  newestFirst = false,
   showJumpToLatest,
   emptyMessage,
   variant = "full",
@@ -3796,7 +3798,7 @@ export function IssueChatThread({
     }
     return map;
   }, [feedbackVotes]);
-  const useVirtualizedThread = messages.length >= VIRTUALIZED_THREAD_ROW_THRESHOLD;
+  const useVirtualizedThread = !newestFirst && messages.length >= VIRTUALIZED_THREAD_ROW_THRESHOLD;
   const messageAnchorIndex = useMemo(() => {
     const map = new Map<string, number>();
     messages.forEach((message, index) => {
@@ -3811,7 +3813,7 @@ export function IssueChatThread({
     options?: { align?: "start" | "center" | "end" | "auto"; behavior?: ScrollBehavior },
     messageSnapshot: readonly ThreadMessage[] = messages,
   ) {
-    const snapshotUsesVirtualizer = messageSnapshot.length >= VIRTUALIZED_THREAD_ROW_THRESHOLD;
+    const snapshotUsesVirtualizer = !newestFirst && messageSnapshot.length >= VIRTUALIZED_THREAD_ROW_THRESHOLD;
     const virtualIndex =
       messageSnapshot === messages
         ? messageAnchorIndex.get(anchorId)
@@ -4161,7 +4163,7 @@ export function IssueChatThread({
     ],
   );
 
-  const resolvedShowJumpToLatest = showJumpToLatest ?? variant === "full";
+  const resolvedShowJumpToLatest = !newestFirst && (showJumpToLatest ?? variant === "full");
   const resolvedEmptyMessage = emptyMessage
     ?? (variant === "embedded"
       ? "No run output yet."
@@ -4210,7 +4212,7 @@ export function IssueChatThread({
                 )}>
                   {resolvedEmptyMessage}
                 </div>
-              ) : messages.length >= VIRTUALIZED_THREAD_ROW_THRESHOLD ? (
+              ) : useVirtualizedThread ? (
                 <VirtualizedIssueChatThreadList
                   ref={virtualizedThreadRef}
                   messages={messages}
@@ -4224,16 +4226,25 @@ export function IssueChatThread({
                 // Keep transcript rendering independent from assistant-ui's
                 // index-scoped message providers; live transcripts can shrink
                 // or regroup while the runtime still holds stale indices.
-                messages.map((message) => (
-                  <IssueChatMessageRow
-                    key={message.id}
-                    message={message}
-                    feedbackVoteByTargetId={feedbackVoteByTargetId}
-                    activeRunIds={activeRunIds}
-                    stoppingRunId={stoppingRunId}
-                    interruptingQueuedRunId={interruptingQueuedRunId}
-                  />
-              ))
+                <div
+                  data-testid="thread-messages"
+                  className={cn(
+                    "flex flex-col",
+                    newestFirst && "flex-col-reverse",
+                    variant === "embedded" ? "gap-3" : "gap-4",
+                  )}
+                >
+                  {messages.map((message) => (
+                    <IssueChatMessageRow
+                      key={message.id}
+                      message={message}
+                      feedbackVoteByTargetId={feedbackVoteByTargetId}
+                      activeRunIds={activeRunIds}
+                      stoppingRunId={stoppingRunId}
+                      interruptingQueuedRunId={interruptingQueuedRunId}
+                    />
+                  ))}
+                </div>
             )}
               {showComposer ? (
                 <div data-testid="issue-chat-thread-notices" className="space-y-2">
