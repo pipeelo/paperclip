@@ -431,6 +431,8 @@ describe("IssuesList", () => {
     expect(container.textContent).not.toContain("Done child");
     expect(container.querySelector('[title="Board view"]')).toBeNull();
     expect(container.querySelector('[title="Group"]')).toBeNull();
+    expect(container.querySelector('[title="Columns"]')).toBeNull();
+    expect(container.querySelector('[title="Disable parent-child nesting"]')).toBeNull();
     expect(container.textContent).not.toContain("Clientes");
 
     act(() => {

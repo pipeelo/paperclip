@@ -1431,7 +1431,7 @@ export function IssuesList({
             <BoardColumnsEditor companyId={selectedCompanyId} />
           ) : null}
 
-          {viewState.viewMode === "list" && (
+          {viewState.viewMode === "list" && !subIssueMode && (
             <Button
               type="button"
               variant="outline"
@@ -1444,14 +1444,14 @@ export function IssuesList({
             </Button>
           )}
 
-          <IssueColumnPicker
+          {!subIssueMode && <IssueColumnPicker
             availableColumns={availableIssueColumns}
             visibleColumnSet={visibleIssueColumnSet}
             onToggleColumn={toggleIssueColumn}
             onResetColumns={() => setIssueColumns(DEFAULT_INBOX_ISSUE_COLUMNS)}
             title="Choose which issue columns stay visible"
             iconOnly
-          />
+          />}
 
           {!subIssueMode && <IssueFiltersPopover
             state={viewState}

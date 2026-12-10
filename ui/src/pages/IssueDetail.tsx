@@ -112,7 +112,6 @@ import {
 } from "../lib/successful-run-handoff";
 import { hasAssignedBacklogBlocker } from "../lib/issue-blockers";
 import {
-  Activity as ActivityIcon,
   AlertTriangle,
   Archive,
   ArrowLeft,
@@ -170,6 +169,7 @@ const FEEDBACK_TERMS_URL = import.meta.env.VITE_FEEDBACK_TERMS_URL?.trim() || "h
 const ISSUE_COMMENT_PAGE_SIZE = 50;
 const ISSUE_COMMENT_AUTOLOAD_LIMIT = ISSUE_COMMENT_PAGE_SIZE * 3;
 const JUMP_TO_LATEST_MAX_COMMENT_PAGES = 10;
+const HIDDEN_ISSUE_PLUGIN_TABS = new Set(["pipeelo.claude:uso-tarefa", "pipeelo.vault:vault-tarefa"]);
 const TREE_CONTROL_MODE_LABEL: Record<IssueTreeControlMode, string> = {
   pause: "Pause subtree",
   resume: "Resume subtree",
@@ -1399,7 +1399,7 @@ export function IssueDetail() {
     enabled: !!resolvedCompanyId,
   });
   const issuePluginTabItems = useMemo(
-    () => issuePluginDetailSlots.map((slot) => ({
+    () => issuePluginDetailSlots.filter((slot) => !HIDDEN_ISSUE_PLUGIN_TABS.has(`${slot.pluginKey}:${slot.id}`)).map((slot) => ({
       value: `plugin:${slot.pluginKey}:${slot.id}`,
       label: slot.displayName,
       slot,
@@ -3760,10 +3760,6 @@ export function IssueDetail() {
           <TabsTrigger value="chat" className="gap-1.5">
             <MessageSquare className="h-3.5 w-3.5" />
             Chat
-          </TabsTrigger>
-          <TabsTrigger value="activity" className="gap-1.5">
-            <ActivityIcon className="h-3.5 w-3.5" />
-            Activity
           </TabsTrigger>
           <TabsTrigger value="related-work" className="gap-1.5">
             <ListTree className="h-3.5 w-3.5" />
