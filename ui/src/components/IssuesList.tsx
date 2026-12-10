@@ -184,6 +184,19 @@ function getInitialWorkspaceViewState(
   };
 }
 
+function withSubIssueMode(state: IssueViewState, subIssueMode: boolean): IssueViewState {
+  if (!subIssueMode) return state;
+  return {
+    ...state,
+    ...defaultIssueFilterState,
+    viewMode: "list",
+    groupBy: "none",
+    collapsedGroups: [DONE_SUB_ISSUES_GROUP_KEY],
+  };
+}
+
+const DONE_SUB_ISSUES_GROUP_KEY = "__done";
+
 function hasStoredViewState(key: string): boolean {
   try {
     return localStorage.getItem(key) !== null;
@@ -383,6 +396,7 @@ interface IssuesListProps {
   onSearchChange?: (search: string) => void;
   onViewModeChange?: (viewMode: IssueViewState["viewMode"]) => void;
   fixedViewMode?: IssueViewState["viewMode"];
+  subIssueMode?: boolean;
   onUpdateIssue: (id: string, data: Record<string, unknown>) => void | Promise<unknown>;
 }
 
@@ -592,6 +606,7 @@ export function IssuesList({
   onSearchChange,
   onViewModeChange,
   fixedViewMode,
+  subIssueMode = false,
   onUpdateIssue,
 }: IssuesListProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -620,7 +635,7 @@ export function IssuesList({
   const initialWorkspacesKey = initialWorkspaces?.join("|") ?? "";
 
   const [viewState, setViewState] = useState<IssueViewState>(() =>
-    getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, fixedViewMode),
+    withSubIssueMode(getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, fixedViewMode), subIssueMode),
   );
   const [assigneePickerIssueId, setAssigneePickerIssueId] = useState<string | null>(null);
   const [assigneeSearch, setAssigneeSearch] = useState("");
@@ -642,7 +657,7 @@ export function IssuesList({
     const nextContextKey = `${scopedKey}::${initialAssigneesKey}::${initialWorkspacesKey}`;
     if (prevViewStateContextKey.current !== nextContextKey) {
       prevViewStateContextKey.current = nextContextKey;
-      setViewState(getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, fixedViewMode));
+      setViewState(withSubIssueMode(getInitialWorkspaceViewState(scopedKey, initialAssignees, initialWorkspaces, defaultSortField, fixedViewMode), subIssueMode));
     }
   }, [scopedKey, initialAssignees, initialAssigneesKey, initialWorkspaces, initialWorkspacesKey, defaultSortField, fixedViewMode]);
 
@@ -1089,6 +1104,17 @@ export function IssuesList({
   const activeFilterCount = countActiveIssueFilters(viewState, enableRoutineVisibilityFilter);
 
   const groupedContent = useMemo(() => {
+    if (subIssueMode) {
+      const isClosed = (issue: Issue) => issue.status === "done" || issue.status === "cancelled";
+      const open = filtered.filter((issue) => !isClosed(issue));
+      const closed = filtered.filter(isClosed);
+      return [
+        { key: "__all", label: null as string | null, items: open },
+        ...(closed.length > 0
+          ? [{ key: DONE_SUB_ISSUES_GROUP_KEY, label: `Concluídas (${closed.length})`, items: closed }]
+          : []),
+      ];
+    }
     if (viewState.groupBy === "none") {
       return [{ key: "__all", label: null as string | null, items: filtered }];
     }
@@ -1169,6 +1195,7 @@ export function IssuesList({
       items: groups[key]!,
     }));
   }, [
+    subIssueMode,
     filtered,
     issueFilterWorkspaceContext,
     viewState.groupBy,
@@ -1373,7 +1400,7 @@ export function IssuesList({
               onSearchChange?.(nextSearch);
             }}
           />
-          {labels && labels.length > 0 ? (
+          {!subIssueMode && labels && labels.length > 0 ? (
             <IssueClientFilter
               options={labels.map((label) => ({ id: label.id, name: label.name, color: label.color }))}
               selected={viewState.labels}
@@ -1383,7 +1410,7 @@ export function IssuesList({
         </div>
 
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-          {!fixedViewMode && <div className="flex items-center border border-border rounded-md overflow-hidden mr-1">
+          {!fixedViewMode && !subIssueMode && <div className="flex items-center border border-border rounded-md overflow-hidden mr-1">
             <button
               className={`p-1.5 transition-colors ${viewState.viewMode === "list" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               onClick={() => updateView({ viewMode: "list" })}
@@ -1426,7 +1453,7 @@ export function IssuesList({
             iconOnly
           />
 
-          <IssueFiltersPopover
+          {!subIssueMode && <IssueFiltersPopover
             state={viewState}
             onChange={updateView}
             activeFilterCount={activeFilterCount - (viewState.labels.length > 0 ? 1 : 0)}
@@ -1440,7 +1467,7 @@ export function IssuesList({
             enableRoutineVisibilityFilter={enableRoutineVisibilityFilter}
             iconOnly
             workspaces={isolatedWorkspacesEnabled ? workspaceOptions : undefined}
-          />
+          />}
 
           {/* Sort (list view only) */}
           {viewState.viewMode === "list" && (
@@ -1487,7 +1514,7 @@ export function IssuesList({
           )}
 
           {/* Group (list view only) */}
-          {viewState.viewMode === "list" && (
+          {viewState.viewMode === "list" && !subIssueMode && (
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" title="Group">
@@ -1579,7 +1606,7 @@ export function IssuesList({
                       : [...viewState.collapsedGroups, group.key],
                   });
                 }}
-                trailing={(
+                trailing={group.key === DONE_SUB_ISSUES_GROUP_KEY ? undefined : (
                   <Button
                     variant="ghost"
                     size="icon-xs"

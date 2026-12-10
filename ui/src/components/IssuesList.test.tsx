@@ -403,6 +403,41 @@ describe("IssuesList", () => {
     });
   });
 
+  it("folds closed sub-issues into a collapsed group and hides view controls in sub-issue mode", async () => {
+    localStorage.setItem(
+      "paperclip:test-subissue-mode",
+      JSON.stringify({ viewMode: "board", groupBy: "status", statuses: ["todo"] }),
+    );
+    const { root } = renderWithQueryClient(
+      <IssuesList
+        issues={[
+          createIssue({ id: "open-1", identifier: "PAP-1", title: "Open child", status: "todo" }),
+          createIssue({ id: "done-1", identifier: "PAP-2", title: "Done child", status: "done" }),
+          createIssue({ id: "cancel-1", identifier: "PAP-3", title: "Cancelled child", status: "cancelled" }),
+        ]}
+        agents={[]}
+        projects={[]}
+        viewStateKey="paperclip:test-subissue-mode"
+        subIssueMode
+        onUpdateIssue={() => undefined}
+      />,
+      container,
+    );
+
+    await waitForAssertion(() => {
+      expect(container.textContent).toContain("Open child");
+      expect(container.textContent).toContain("Concluídas (2)");
+    });
+    expect(container.textContent).not.toContain("Done child");
+    expect(container.querySelector('[title="Board view"]')).toBeNull();
+    expect(container.querySelector('[title="Group"]')).toBeNull();
+    expect(container.textContent).not.toContain("Clientes");
+
+    act(() => {
+      root.unmount();
+    });
+  });
+
   it("uses workspace group defaults when creating an issue from a grouped section", async () => {
     localStorage.setItem(
       "paperclip:test-issues:company-1",
